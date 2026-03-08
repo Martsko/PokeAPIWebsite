@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokemon Fetch</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin-top: 5vh;
+        }
+
+        h1, p {
+            text-shadow: 1px 1px 3px #4d2749;
+        }
+
+        #pokemonCard {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        #pokemonSprite {
+            width: 180px;
+            display: block;
+            margin: 0 auto;
+        }
+
+        #spinner {
+            display: none;
+            margin-top: 20px;
+            font-size: 18px;
+        }
+
+        #pokemonShiny {
+            margin-top: 10vh;
+            text-align: center;
+        }
+
+        #pokemonShinyImg {
+            width: 180px;
+            display: block;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+
+<body>
+    <input type="text" id="pokemonName" placeholder="Pokemon">
+    <button onclick="fetchData()">Fetch</button>
+    <button id="button">Random Pokemon</button>
+
+    <div id="spinner">Loading</div>
+
+    <div id="pokemonCard">
+        <h1 id="pName"></h1>
+        <p id="pType"></p>
+        <p id="pId"></p>
+        <p id="pHeight"></p>
+        <p id="pSpecies"></p>
+        <p id="pGen"></p>
+        <img id="pokemonSprite">
+    </div>
+
+    <section>
+        <div id="pokemonShiny">
+            <h1 id="sText"></h1>
+            <p id="sSound"></p>
+            <img id="pokemonShinyImg">
+        </div>
+    </section>
+
+    <script>
+        let currentAudio = null;
+
+        async function fetchData(pokemon = null) {
+            const spinner = document.getElementById("spinner");
+            spinner.style.display = "block";
+
+
+            function genCheck(genName) {
+                const genH = document.getElementById("pGen");
+
+                const genMap = {
+                    "generation-i": 1,
+                    "generation-ii": 2,
+                    "generation-iii": 3,
+                    "generation-iv": 4,
+                    "generation-v": 5,
+                    "generation-vi": 6,
+                    "generation-vii": 7,
+                    "generation-viii": 8,
+                    "generation-ix": 9
+                };
+
+                genH.textContent = `Generation: ${genMap[genName]}`;
+            }
+
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio.currentTime = 0;
+            }
+
+            try {
+                const pokemonName = pokemon ?? document.getElementById("pokemonName").value.toLowerCase();
+                const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${pokemonName}`);
+                const responseS = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${pokemonName}`);
+
+                if (!response.ok) {
+                    throw new Error("error");
+                }
+                console.log(response);
+                const data = await response.json();
+                const dataS = await responseS.json();
+                console.log(data);
+                console.log(`Mythical = 151`);
+
+                /*Naam*/
+                document.getElementById("pName").textContent =
+                    `Naam: ${data.name.toUpperCase()}`;
+
+                /*Type*/
+                document.getElementById("pType").textContent =
+                    "Type: " + data.types.map(t => t.type.name).join(", ");
+
+                /*Id*/
+                document.getElementById("pId").textContent =
+                    `ID: ${data.id}`
+
+                /*Height*/
+                document.getElementById("pHeight").textContent =
+                    `Height: ${data.height / 10}m`
+
+                /*Gen*/
+                genCheck(dataS.generation.name);
+
+                /*Species pokemon*/
+
+                const pS = document.getElementById("pSpecies");
+                const pSM = dataS.is_mythical;
+                const pSL = dataS.is_legendary;
+                if (pSM) {
+                    pS.textContent = `Rarity: Mythical`;
+                } else if (pSL) {
+                    pS.textContent = `Rarity: Legendary`;
+                } else {
+                    pS.textContent = `Rarity: Common`;
+                }
+
+                /*Image pokemon*/
+                const imgE = document.getElementById("pokemonSprite");
+                imgE.src = data.sprites.front_default;
+                imgE.style.display = "block";
+                imgE.style.border = "black 1px solid";
+
+                console.log(data.cries.latest);
+
+                const pokeCry = data.cries.latest;
+
+                imgE.onclick = () => {
+                    if (currentAudio) {
+                        currentAudio.pause();
+                        currentAudio.currentTime = 0;
+                    }
+                    currentAudio = new Audio(pokeCry);
+                    currentAudio.play().catch(() => {
+                        console.log(`id:${data.id} - ${data.name}cry is gestopt`)
+                    });
+                };
+
+                /*SHINY*/
+                const shinyDiv = document.getElementById("pokemonShiny");
+                shinyDiv.style.display = "block";
+                shinyDiv.style.borderTop = "black 1px solid";
+
+                document.getElementById("sText").textContent = `Hier vind je de shiny variant`;
+                document.getElementById("sSound").textContent = `Klik op de image om de orginele sound te laden`;
+
+
+                const imgS = document.getElementById("pokemonShinyImg");
+                imgS.src = data.sprites.front_shiny;
+                imgS.style.display = "block";
+                imgS.style.border = "black 1px solid";
+                imgS.alt = "geen img content"
+
+                /*reset legacy cry*/
+                imgS.onclick = null;
+                /*LEGACY CRIES*/
+                const legacyPokeCry = data.cries.legacy;
+                if (legacyPokeCry) {
+                    imgS.onclick = () => {
+                        if (currentAudio) {
+                            currentAudio.pause();
+                            currentAudio.currentTime = 0;
+                        }
+                        currentAudio = new Audio(legacyPokeCry);
+                        currentAudio.play().catch(() => {
+                            console.log(`id:${data.id} - ${data.name}cry is gestopt`)
+                        });
+                    };
+                } else {
+                    document.getElementById("sSound").textContent =
+                        "Er is geen orginele sound te laden";
+                }
+            } catch (error) {
+                alert("Pokemon not found!");
+                console.error(error);
+            }
+            finally {
+                spinner.style.display = "none";
+                document.getElementById("pokemonName").value = "";
+            }
+        }
+
+        const btn = document.getElementById("button");
+        btn.addEventListener("click", randomPokemon);
+
+        function randomPokemon() {
+            const randomId = Math.floor(Math.random() * 1010) + 1;
+            fetchData(randomId);
+        }
+
+
+    </script>
+
+</body>
+
+</html>
